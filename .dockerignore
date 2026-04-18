@@ -1,0 +1,41 @@
+# Git
+.git
+.gitignore
+
+# Python
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv
+venv
+env
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+
+# Testing
+.pytest_cache
+.coverage
+htmlcov
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Frontend (built separately)
+frontend/node_modules
+frontend/.next
+
+# Local data (will be mounted as volumes)
+data/
+reports/
+
+# Docs
+*.md
+!README.md

@@ -1,0 +1,86 @@
+version: "3.8"
+
+services:
+  # MinIO Object Storage for Reports
+  minio:
+    image: minio/minio:latest
+    container_name: fitness-minio
+    ports:
+      - "9000:9000"   # API
+      - "9001:9001"   # Console UI
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # Backend API Service
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fitness-backend
+    ports:
+      - "9999:9999"
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GROQ_TEXT_MODEL=${GROQ_TEXT_MODEL:-moonshotai/kimi-k2-instruct-0905}
+      - GROQ_AUDIO_MODEL=${GROQ_AUDIO_MODEL:-whisper-large-v3-turbo}
+      - REPORTS_PATH=/app/reports
+      - DB_PATH=/app/data
+      - DB_FILE=fitness_agents.db
+      # MinIO configuration
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=minioadmin
+      - MINIO_SECRET_KEY=minioadmin
+      - MINIO_SECURE=false
+      - MINIO_BUCKET=fitness-reports
+    volumes:
+      # SQLite database volume
+      - fitness_db:/app/data
+      # Local reports fallback
+      - fitness_reports:/app/reports
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9999/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # Frontend Service
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=http://localhost:9999
+    container_name: fitness-frontend
+    ports:
+      - "3030:3030"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  # Named volume for MinIO data (stores all reports)
+  minio_data:
+    driver: local
+  # Named volume for SQLite database
+  fitness_db:
+    driver: local
+  # Named volume for local reports fallback
+  fitness_reports:
+    driver: local

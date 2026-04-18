@@ -1,0 +1,39 @@
+version: "3.8"
+
+# Development docker-compose with bind mounts for live reloading
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fitness-backend-dev
+    ports:
+      - "9999:9999"
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GROQ_TEXT_MODEL=${GROQ_TEXT_MODEL:-moonshotai/kimi-k2-instruct-0905}
+      - GROQ_AUDIO_MODEL=${GROQ_AUDIO_MODEL:-whisper-large-v3-turbo}
+      - REPORTS_PATH=/app/reports
+      - DB_PATH=/app/data
+      - DB_FILE=fitness_agents.db
+    volumes:
+      # Bind mount for development - data persists locally
+      - ./data:/app/data
+      - ./reports:/app/reports
+      # Bind mount source code for development
+      - ./src:/app/src
+      - ./main.py:/app/main.py
+    command: uvicorn src.api.app:app --host 0.0.0.0 --port 9999 --reload
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=http://localhost:9999
+    container_name: fitness-frontend-dev
+    ports:
+      - "3030:3030"
+    depends_on:
+      - backend
